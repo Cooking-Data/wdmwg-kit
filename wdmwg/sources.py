@@ -1,0 +1,109 @@
+"""Where the tickets come from. Each loader returns the same shape:
+{"team", "period": {"id", "goal"}, "products": [...], "last_decisions": [...], "issues": [...]}.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+
+def from_file(path: str) -> dict[str, Any]:
+    """Reads a GitHub JSON export, a Jira JSON or CSV export, or the kit's own ticket file."""
+    from .importers import import_text
+
+    _, data = import_text(Path(path).read_text(encoding="utf-8"), path)
+    data.setdefault("team", None)
+    data.setdefault("period", {})
+    data.setdefault("products", [])
+    data.setdefault("last_decisions", [])
+    return data
+
+
+_QUERY = (
+    "select ticket_key, title, body, state, labels, created_at, closed_at, period_id, "
+    "assignees, reviewers, comments from wdmwg_period_tickets where period_id = {p}"
+)
+
+
+def _rows_to_issues(rows: list[tuple]) -> list[dict[str, Any]]:
+    def as_list(v: Any) -> list:
+        if v is None:
+            return []
+        return json.loads(v) if isinstance(v, str) else list(v)
+
+    issues = []
+    for key, title, body, state, labels, created, closed, period, assignees, reviewers, comments in rows:
+        issues.append({
+            "key": key, "title": title, "body": body, "state": state,
+            "labels": as_list(labels), "createdAt": str(created) if created else None,
+            "closedAt": str(closed) if closed else None, "milestone": {"title": period},
+            "assignees": [{"login": a} for a in as_list(assignees)],
+            "reviewers": [{"login": r} for r in as_list(reviewers)],
+            "comments": [{"author": {"login": c.get("author")}, "body": c.get("body")} for c in as_list(comments)],
+        })
+    return issues
+
+
+def from_postgres(dsn: str, period_id: str, goal: str = "") -> dict[str, Any]:
+    import psycopg  # pip install "psycopg[binary]"
+
+    with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute(_QUERY.format(p="%s"), (period_id,))
+        rows = cur.fetchall()
+    return {"team": None, "period": {"id": period_id, "goal": goal}, "products": [], "last_decisions": [], "issues": _rows_to_issues(rows)}
+
+
+def from_exasol(dsn: str, user: str, password: str, schema: str, period_id: str, goal: str = "") -> dict[str, Any]:
+    """Reads the view created by sql/exasol_schema.sql. Only the analysis leaves your warehouse."""
+    import pyexasol  # pip install pyexasol
+
+    conn = pyexasol.connect(dsn=dsn, user=user, password=password, schema=schema)
+    try:
+        rows = conn.execute(_QUERY.format(p="{p}"), {"p": period_id}).fetchall()
+    finally:
+        conn.close()
+    return {"team": None, "period": {"id": period_id, "goal": goal}, "products": [], "last_decisions": [], "issues": _rows_to_issues(rows)}
+
+
+# --- Loading an export into your own database --------------------------------
+
+def _export_rows(issues: list[dict[str, Any]], period_id: str) -> list[tuple]:
+    def logins(v: Any) -> str:
+        return json.dumps([(p.get("login") if isinstance(p, dict) else p) for p in (v or [])])
+
+    rows = []
+    for i in issues:
+        key = i.get("key") or (f"#{i['number']}" if i.get("number") is not None else None)
+        labels = [l.get("name") if isinstance(l, dict) else l for l in i.get("labels") or []]
+        milestone = i.get("milestone")
+        period = (milestone or {}).get("title") if isinstance(milestone, dict) else (i.get("sprint") or period_id)
+        comments = [{"author": (c.get("author") or {}).get("login") if isinstance(c.get("author"), dict) else c.get("author"),
+                     "body": c.get("body")} for c in i.get("comments") or []]
+        rows.append((key, i.get("title") or i.get("summary"), i.get("body"), i.get("state") or i.get("status"),
+                     json.dumps(labels), (i.get("createdAt") or "").replace("T", " ").rstrip("Z") or None,
+                     (i.get("closedAt") or "").replace("T", " ").rstrip("Z") or None,
+                     period or period_id, logins(i.get("assignees")), logins(i.get("reviewers")), json.dumps(comments)))
+    return rows
+
+
+def load_into_exasol(path: str, dsn: str, user: str, password: str, schema: str, period_id: str = "") -> int:
+    """Put a Jira or GitHub JSON export into WDMWG.TICKETS (run sql/exasol_schema.sql first)."""
+    import pyexasol
+
+    rows = _export_rows(from_file(path)["issues"], period_id)
+    conn = pyexasol.connect(dsn=dsn, user=user, password=password, schema=schema)
+    try:
+        conn.import_from_iterable(rows, "TICKETS")
+    finally:
+        conn.close()
+    return len(rows)
+
+
+def load_into_postgres(path: str, dsn: str, period_id: str = "") -> int:
+    import psycopg
+
+    rows = _export_rows(from_file(path)["issues"], period_id)
+    with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+        cur.executemany("insert into wdmwg.tickets values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", rows)
+    return len(rows)

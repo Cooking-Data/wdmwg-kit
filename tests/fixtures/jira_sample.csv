@@ -1,0 +1,4 @@
+Summary,Issue key,Issue id,Issue Type,Status,Priority,Assignee,Reporter,Created,Resolved,Labels,Labels,Sprint,Description,Comment,Comment
+Fix weekly revenue report totals,DATA-101,10101,Bug,Done,High,Sam Keller,Dana Roth,03/Oct/26 9:12 AM,06/Oct/26 4:00 PM,reporting,eu,Data Sprint 41,"Totals off, see [~dana.r]
+second line",03/Oct/26 10:00 AM;Sam Keller;Ask Mia about the FX table.,"04/Oct/26 11:00 AM;Dana Roth;Thanks, ""fixed"" now"
+"Request: export for Finance close",DATA-102,10102,Task,In Progress,Medium,,Lee Park,14/Oct/26 10:00 AM,,,,Data Sprint 41,From Finance,,

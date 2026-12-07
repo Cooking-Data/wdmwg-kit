@@ -1,0 +1,14 @@
+[project]
+name = "wdmwg-kit"
+version = "0.1.0"
+description = "Where did my week go: the open ticket analyst for build night"
+requires-python = ">=3.10"
+dependencies = ["anthropic>=0.40"]
+
+[project.optional-dependencies]
+postgres = ["psycopg[binary]>=3.1"]
+exasol = ["pyexasol>=0.25"]
+dev = ["pytest>=8"]
+
+[tool.setuptools]
+packages = ["wdmwg"]

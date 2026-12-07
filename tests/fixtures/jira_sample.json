@@ -1,0 +1,111 @@
+{
+ "issues": [
+  {
+   "key": "DATA-101",
+   "fields": {
+    "summary": "Fix weekly revenue report totals",
+    "description": {
+     "type": "doc",
+     "content": [
+      {
+       "type": "paragraph",
+       "content": [
+        {
+         "type": "text",
+         "text": "Totals are off for EU. "
+        },
+        {
+         "type": "mention",
+         "attrs": {
+          "text": "@Dana Roth"
+         }
+        },
+        {
+         "type": "text",
+         "text": " reported it, email dana.r@example.com"
+        }
+       ]
+      }
+     ]
+    },
+    "status": {
+     "name": "Done"
+    },
+    "issuetype": {
+     "name": "Bug"
+    },
+    "priority": {
+     "name": "High"
+    },
+    "labels": [
+     "reporting"
+    ],
+    "components": [
+     {
+      "name": "Reporting Hub"
+     }
+    ],
+    "created": "2026-10-03T09:12:00.000+0200",
+    "resolutiondate": "2026-10-06T16:00:00.000+0200",
+    "assignee": {
+     "displayName": "Sam Keller",
+     "accountId": "5b10a2844c20165700ede21g"
+    },
+    "customfield_10020": [
+     {
+      "id": 7,
+      "name": "Data Sprint 41",
+      "state": "closed",
+      "boardId": 3
+     }
+    ],
+    "comment": {
+     "comments": [
+      {
+       "author": {
+        "displayName": "Sam Keller"
+       },
+       "body": {
+        "type": "doc",
+        "content": [
+         {
+          "type": "paragraph",
+          "content": [
+           {
+            "type": "text",
+            "text": "Ask Mia about the FX table."
+           }
+          ]
+         }
+        ]
+       }
+      }
+     ]
+    }
+   }
+  },
+  {
+   "key": "DATA-102",
+   "fields": {
+    "summary": "Request: export for Finance close",
+    "description": "From Finance [~accountid:557058:abc] urgent",
+    "status": {
+     "name": "In Progress"
+    },
+    "issuetype": {
+     "name": "Task"
+    },
+    "priority": {
+     "name": "Medium"
+    },
+    "labels": [],
+    "created": "2026-10-14T10:00:00.000+0200",
+    "resolutiondate": null,
+    "assignee": null,
+    "comment": {
+     "comments": []
+    }
+   }
+  }
+ ]
+}
