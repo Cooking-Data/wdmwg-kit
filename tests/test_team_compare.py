@@ -8,8 +8,9 @@ from wdmwg.scrub import scrub_issues
 ROOT = Path(__file__).resolve().parent.parent
 
 
-def test_setup_writes_team_file(tmp_path):
-    answers = iter(["My Team", "jira", "Ship the report", "Trusted reporting", "5", "17", "60%", "monthly", "points",
+def test_setup_writes_team_file(tmp_path, monkeypatch):
+    monkeypatch.setenv("WDMWG_MEMORY", str(tmp_path / "m.db"))
+    answers = iter(["My Team", "jira", "acme.atlassian.net/DATA", "Ship the report", "Trusted reporting", "5", "17", "60%", "monthly", "points",
                     "all work", "rotation", "tickets", "deployed",
                     "Reporting Hub | introduction | the weekly report", "",
                     "Sam Keller | skeller, sam.k", "",

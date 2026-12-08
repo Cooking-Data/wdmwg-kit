@@ -2,20 +2,190 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "title": "Blind overview",
   "type": "object",
-  "required": ["overview", "topics", "findings", "context_requests"],
+  "required": [
+    "overview",
+    "topics",
+    "findings",
+    "context_requests"
+  ],
   "properties": {
-    "overview": {"type": "string"},
-    "topics": {"type": "array", "items": {"type": "object", "required": ["name", "group", "ticket_ids"],
-      "properties": {"name": {"type": "string"}, "group": {"enum": ["toward_goal", "pulled_away", "keeping_running"]},
-        "ticket_ids": {"type": "array", "items": {"type": "string"}}, "count": {"type": "integer"}}}},
-    "entries": {"type": "object", "additionalProperties": {"enum": ["planned", "added_mid", "carried_over", "unclear"]}},
-    "findings": {"type": "array", "maxItems": 5, "items": {"type": "object", "required": ["claim", "evidence", "why", "what", "who", "when"],
-      "properties": {"claim": {"type": "string"}, "evidence": {"type": "object"}, "why": {"type": "string"},
-        "what": {"type": "string"}, "who": {"type": "string"}, "when": {"type": "string"}}}},
-    "last_decisions": {"type": "array", "items": {"type": "object", "properties": {"decision": {"type": "string"}, "status": {"enum": ["done", "open", "no_evidence"]}}}},
-    "context_requests": {"type": "array", "maxItems": 5, "items": {"type": "object", "required": ["saw", "need", "why", "answers"],
-      "properties": {"saw": {"type": "string"}, "need": {"type": "string"}, "why": {"type": "string"}, "answers": {"type": "array", "items": {"type": "string"}}}}},
-    "routing": {"type": "object", "description": "member code -> ticket ids. Only place codes may appear.", "additionalProperties": {"type": "array", "items": {"type": "string"}}},
-    "flagged": {"type": "array", "items": {"type": "string"}}
+    "overview": {
+      "type": "string"
+    },
+    "topics": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "group",
+          "ticket_ids"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "group": {
+            "enum": [
+              "toward_goal",
+              "pulled_away",
+              "keeping_running"
+            ]
+          },
+          "ticket_ids": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "count": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "entries": {
+      "type": "object",
+      "additionalProperties": {
+        "enum": [
+          "planned",
+          "added_mid",
+          "carried_over",
+          "unclear"
+        ]
+      }
+    },
+    "findings": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "claim",
+          "evidence",
+          "why",
+          "what",
+          "who",
+          "when"
+        ],
+        "properties": {
+          "claim": {
+            "type": "string"
+          },
+          "evidence": {
+            "type": "object"
+          },
+          "why": {
+            "type": "string"
+          },
+          "what": {
+            "type": "string"
+          },
+          "who": {
+            "type": "string"
+          },
+          "when": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "last_decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "decision": {
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "open",
+              "no_evidence"
+            ]
+          }
+        }
+      }
+    },
+    "context_requests": {
+      "type": "array",
+      "maxItems": 5,
+      "items": {
+        "type": "object",
+        "required": [
+          "saw",
+          "need",
+          "why",
+          "answers"
+        ],
+        "properties": {
+          "saw": {
+            "type": "string"
+          },
+          "need": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          },
+          "answers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "routing": {
+      "type": "object",
+      "description": "member code -> ticket ids. Only place codes may appear.",
+      "additionalProperties": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    },
+    "flagged": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "first_initiative": {
+      "type": "object",
+      "required": [
+        "title",
+        "why"
+      ],
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "why": {
+          "type": "string"
+        },
+        "scope": {
+          "type": "string"
+        },
+        "first_week": {
+          "type": "string"
+        },
+        "measure": {
+          "type": "string"
+        },
+        "not_doing": {
+          "type": "string"
+        },
+        "based_on": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
   }
 }

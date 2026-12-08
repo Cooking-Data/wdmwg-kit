@@ -1,6 +1,12 @@
 """Command line.
 
-  python -m wdmwg init                                   # setup questions, writes team.yaml
+  python -m wdmwg init                                   # setup questions, saved to the memory (wdmwg.db)
+  python -m wdmwg run                                    # fetch the last 30 days, analyse, open the report
+  python -m wdmwg run --since 2026-11-01 --until 2026-11-30
+  python -m wdmwg run --file data/sample_october.json    # no fetching, use a file
+  python -m wdmwg note --finding 2 --says normal "Finance requests at month end"
+  python -m wdmwg history                                # what the memory holds
+  python -m wdmwg team --import team.yaml                # after editing the copy by hand
   python -m wdmwg blind --file data/sample_october.json --dry-run
   python -m wdmwg blind --file my_tickets.csv --out out/2026-11.json
   python -m wdmwg note --analysis out/2026-11.json --finding 2 --says normal "Finance requests at month end"
@@ -15,9 +21,10 @@ import argparse
 import getpass
 import json
 import os
+import webbrowser
 from pathlib import Path
 
-from . import agents, sources, team as teamfile
+from . import agents, fetch, memory, report, sources, team as teamfile
 from .compare import compare
 
 
@@ -42,12 +49,77 @@ def _db_args(p: argparse.ArgumentParser) -> None:
     p.add_argument("--schema", default="WDMWG")
 
 
+def _source_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--file", help="A GitHub or Jira export instead of fetching")
+    p.add_argument("--github", metavar="OWNER/NAME", help="Defaults to the repository in the setup")
+    p.add_argument("--jira", metavar="SITE/KEY", help="For example acme.atlassian.net/DATA. Defaults to the setup")
+    p.add_argument("--since", help="First day, YYYY-MM-DD (default: 30 days ago)")
+    p.add_argument("--until", help="Last day, YYYY-MM-DD (default: today)")
+    p.add_argument("--period", help="A name for the period (default: the month of --until, e.g. 2026-11)")
+
+
+def _collect(a: argparse.Namespace, team: dict) -> tuple[dict, str, str]:
+    """Return (ticket data, period id, source label) from a file, GitHub or Jira."""
+    since, until = fetch.window(a.since, a.until)
+    period = a.period or until.strftime("%Y-%m")
+    if a.file:
+        data = sources.from_file(a.file)
+        return data, a.period or (data.get("period") or {}).get("id") or period, a.file
+    t = team.get("team") or {}
+    gh, jr = a.github, a.jira
+    if not (gh or jr):
+        if t.get("tool") == "github" and t.get("source"):
+            gh = t["source"]
+        elif t.get("tool") == "jira" and t.get("source"):
+            jr = t["source"]
+    if gh:
+        print(f"Fetching GitHub issues from {gh}, {since} to {until} ...")
+        data = {"issues": fetch.from_github(gh, since, until)}
+        label = f"github:{gh}"
+    elif jr:
+        site, _, key = jr.rpartition("/")
+        if not site or not key:
+            raise SystemExit("Give Jira as site/KEY, for example acme.atlassian.net/DATA.")
+        print(f"Fetching Jira issues from {key}, {since} to {until} ...")
+        from .importers import from_jira_json
+        data = {"issues": from_jira_json(fetch.from_jira(site, key, since, until))}
+        label = f"jira:{jr}"
+    else:
+        raise SystemExit("No source yet. Run `python -m wdmwg init`, or pass --github owner/name, --jira site/KEY or --file.")
+    if not data["issues"]:
+        raise SystemExit(f"No tickets between {since} and {until}. Try a wider window with --since.")
+    data.update({"team": None, "period": {"id": period, "from": str(since), "to": str(until)}, "products": [], "last_decisions": []})
+    return data, period, label
+
+
+def _load_team(path: str) -> dict:
+    return memory.load_team() or teamfile.load(path)
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(prog="wdmwg", description="Where did my week go: the open ticket analyst")
     ap.add_argument("--team", default=teamfile.DEFAULT_PATH, help="Team file (default: team.yaml)")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
-    sub.add_parser("init", help="Answer the setup questions and write the team file")
+    sub.add_parser("init", help="Answer the setup questions; saved to the memory")
+
+    r = sub.add_parser("run", help="Fetch a period's tickets, analyse them, save to memory, open the report")
+    _source_args(r)
+    r.add_argument("--goal", default="", help="Overrides the goal in the setup")
+    r.add_argument("--out-dir", default="out")
+    r.add_argument("--no-open", action="store_true", help="Do not open the report in the browser")
+    r.add_argument("--dry-run", action="store_true", help="Show what would be sent, without calling the model")
+
+    f = sub.add_parser("fetch", help="Only fetch the tickets into a file")
+    _source_args(f)
+    f.add_argument("--out", required=True)
+
+    sub.add_parser("history", help="What the memory holds")
+    rp = sub.add_parser("report", help="Open the report of a period in memory again")
+    rp.add_argument("--period")
+    rp.add_argument("--out-dir", default="out")
+    tm = sub.add_parser("team", help="Show the setup, or load an edited copy into the memory")
+    tm.add_argument("--import", dest="import_path", metavar="FILE")
 
     b = sub.add_parser("blind", help="Read a period's tickets and show where the work went")
     b.add_argument("--file")
@@ -60,7 +132,7 @@ def main() -> None:
     b.add_argument("--dry-run", action="store_true", help="Show what would be sent, without calling the model")
 
     n = sub.add_parser("note", help="Tell the analyst what it got wrong or what is normal; used on every later run")
-    n.add_argument("--analysis", required=True, help="The analysis file the finding is in")
+    n.add_argument("--analysis", help="An analysis file; by default the latest analysis in memory")
     n.add_argument("--finding", type=int, required=True, help="Finding number, starting at 1")
     n.add_argument("--says", choices=["right", "wrong", "known", "normal"], required=True)
     n.add_argument("text", nargs="?", default="")
@@ -78,19 +150,82 @@ def main() -> None:
     ld.add_argument("--period", default="", help="Used when a ticket has no milestone or sprint")
 
     a = ap.parse_args()
-    team = teamfile.load(a.team)
+    team = _load_team(a.team)
 
     if a.cmd == "init":
         teamfile.run_setup(path=a.team)
         return
 
     if a.cmd == "note":
-        analysis = json.loads(Path(a.analysis).read_text(encoding="utf-8"))
+        if a.analysis:
+            analysis, period = json.loads(Path(a.analysis).read_text(encoding="utf-8")), a.period
+        else:
+            found = memory.load_analysis(a.period)
+            if not found:
+                raise SystemExit("No analysis in memory yet. Run `python -m wdmwg run` first.")
+            period, analysis = found
         findings = analysis.get("findings") or []
         if not 1 <= a.finding <= len(findings):
-            raise SystemExit(f"There are {len(findings)} findings in {a.analysis}.")
-        teamfile.save(teamfile.add_note(team, findings[a.finding - 1], a.says, a.text, a.period), a.team)
-        print(f"Noted in {a.team}. The analyst reads it on the next run.")
+            raise SystemExit(f"There are {len(findings)} findings in that analysis.")
+        if not memory.load_team():
+            memory.save_team(team)
+        memory.add_note(findings[a.finding - 1], a.says, a.text, period)
+        print("Noted in the memory. The analyst reads it on every later run.")
+        return
+
+    if a.cmd == "history":
+        rows = memory.history()
+        print(f"Memory: {memory.path()}")
+        for r in rows[:-1]:
+            print(f"  {r['period']}: {r['tickets']} tickets, {r['runs']} run(s), last {r['last_run']}")
+        print(f"  {rows[-1]['notes']} notes, {rows[-1]['setup_versions']} setup version(s)")
+        return
+
+    if a.cmd == "team":
+        if a.import_path:
+            memory.save_team(teamfile.load(a.import_path))
+            print(f"Loaded {a.import_path} into the memory.")
+        else:
+            import yaml
+            print(yaml.safe_dump({k: v for k, v in team.items() if k != "members"}, sort_keys=False, allow_unicode=True))
+            print(f"({len(team.get('members') or [])} members kept local, not shown)")
+        return
+
+    if a.cmd == "report":
+        found = memory.load_analysis(a.period)
+        if not found:
+            raise SystemExit("No analysis in memory yet.")
+        period, out = found
+        _open_report(out, team, period, a.out_dir, False)
+        return
+
+    if a.cmd == "fetch":
+        data, _, label = _collect(a, team)
+        _write(a.out, data)
+        print(f"{len(data['issues'])} tickets from {label}.")
+        return
+
+    if a.cmd == "run":
+        if not team:
+            print("No setup yet. Run `python -m wdmwg init` first for a sharper reading.\n")
+        data, period, label = _collect(a, team)
+        if a.goal:
+            data.setdefault("period", {})["goal"] = a.goal
+        if a.dry_run:
+            payload, codes = agents.blind_input(data, team)
+            print(f"{len(payload['tickets'])} tickets, {len(set(codes.values()))} people replaced by codes. Payload:")
+            _write(None, payload)
+            return
+        print(f"Reading {len(data['issues'])} tickets. This takes about a minute ...")
+        out, _codes = agents.run_blind(data, team)
+        memory.save_analysis(period, out, label, len(data["issues"]))
+        _write(str(Path(a.out_dir) / f"{period}.json"), out)
+        _open_report(out, team, period, a.out_dir, a.no_open)
+        init = out.get("first_initiative") or {}
+        print(f"\nSaved to the memory as {period}.")
+        if init.get("title"):
+            print(f"Suggested first initiative: {init['title']}")
+        print("Tell the analyst what it got wrong:  python -m wdmwg note --finding N --says wrong|known|normal|right \"...\"")
         return
 
     if a.cmd == "compare":
@@ -100,9 +235,14 @@ def main() -> None:
             after = sources.load_analysis_exasol(a.exasol, a.user, pw, a.schema, a.b)
         elif a.postgres:
             before, after = sources.load_analysis_postgres(a.postgres, a.a), sources.load_analysis_postgres(a.postgres, a.b)
-        else:
+        elif Path(a.a).exists() and Path(a.b).exists():
             before = json.loads(Path(a.a).read_text(encoding="utf-8"))
             after = json.loads(Path(a.b).read_text(encoding="utf-8"))
+        else:
+            fa, fb = memory.load_analysis(a.a), memory.load_analysis(a.b)
+            if not (fa and fb):
+                raise SystemExit("Give two analysis files, or two periods from `python -m wdmwg history`.")
+            before, after = fa[1], fb[1]
         _write(a.out, compare(before, after, Path(a.a).stem, Path(a.b).stem))
         return
 
@@ -151,8 +291,18 @@ def main() -> None:
         elif a.postgres:
             sources.save_analysis_postgres(a.postgres, period, out)
         else:
-            raise SystemExit("--save needs --exasol or --postgres. With files, keep the --out files and compare them.")
+            memory.save_analysis(period, out, a.file or "", len(data.get("issues") or []))
         print(f"Saved the analysis for {period}.")
+
+
+def _open_report(out: dict, team: dict, period: str, out_dir: str, no_open: bool) -> None:
+    prev = memory.previous_analysis(period)
+    path = Path(out_dir) / f"report-{period}.html"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(report.render(out, team, period, prev), encoding="utf-8")
+    print(f"Report: {path.resolve()}")
+    if not no_open:
+        webbrowser.open(path.resolve().as_uri())
 
 
 if __name__ == "__main__":

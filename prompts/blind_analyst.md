@@ -11,7 +11,8 @@ Do this:
    - who: the role that owns the next step (never a person)
    - when: when to look again (usually next period)
 4. For last period's decisions, say per decision: "done", "open" or "no_evidence", from the tickets only.
-5. Write up to 5 context requests for the lead. Each says what you saw, what you need to know, and why it would change your reading, with one-tap answers.
+5. Suggest one first initiative under "first_initiative": the single change most likely to move the period goal, built on your strongest finding. Give a short title, why this one (tied to the goal and the evidence), scope (what it covers), first_week (the first concrete step, small enough to start Monday), measure (what you will see in next period's tickets if it works), not_doing (what it deliberately leaves out), and based_on (ticket ids). It is about work and process, never about people. If the tickets cannot support one, say so in "why" and leave the rest empty.
+6. Write up to 5 context requests for the lead. Each says what you saw, what you need to know, and why it would change your reading, with one-tap answers.
 
 Use the team file:
 - Read the tickets against the team's way of working. If only bigger pieces get tickets, missing small work is expected; say what the tickets cannot show instead of calling it a gap.

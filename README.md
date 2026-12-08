@@ -4,18 +4,17 @@ Your board shows what was planned. Your team knows what happened. This kit is th
 
 Free to use and build on. The full product, which brings in your team and turns the conversation into decisions, lives at liorbarak.com.
 
-## 1. Try it on the sample team (2 minutes)
+## 1. Install (2 minutes)
+
+You need Python 3.10 or newer. On a Mac the command is `python3`.
 
 ```bash
+git clone https://github.com/Cooking-Data/wdmwg-kit.git
+cd wdmwg-kit
+python3 -m venv .venv && source .venv/bin/activate     # after this, `python` works too
 pip install -e ".[dev]"
-pytest -q                                   # checks everything works, no API key needed
-cp data/team.example.yaml team.yaml         # the sample team's setup
-python -m wdmwg blind --file data/sample_october.json --dry-run    # see exactly what would be sent
-export ANTHROPIC_API_KEY=...                # your own key; one run costs a few cents
-python -m wdmwg blind --file data/sample_october.json --out out/2026-10.json
+pytest -q                                               # checks everything works, no API key needed
 ```
-
-The sample is a made-up Data Platform team in October: 30 tickets, a few comments, one hidden instruction in a ticket and one email address, so you can see what the scrubber and the analyst do with them.
 
 ## 2. Set up your team (5 minutes, once)
 
@@ -25,39 +24,49 @@ python -m wdmwg init
 
 The analyst reads tickets much better when it knows how your team works. `init` asks:
 
-- **Team and tool:** name, and whether your tickets live in GitHub or Jira.
+- **Team, tool and source:** name, GitHub or Jira, and which repository (`owner/name`) or project (`your-site.atlassian.net/KEY`).
 - **Goal and focus:** what this period is meant to achieve, and the longer-term focus.
 - **Capacity:** how many people, working days per period, and roughly how much time you plan for.
-- **Way of working:** sprints or kanban, how you size tickets, whether all work gets a ticket, how support is handled, where requests arrive, and when a ticket counts as done.
-- **Products:** each with its stage (development, introduction, maturity, decline). Many fixes mean something different on a new product than on a mature one.
+- **Way of working:** sprints or kanban, how you size tickets, whether all work gets a ticket, how support is handled, where requests arrive, and when a ticket counts as done. Loose answers are fine: "Github", "only bigger" or a typo are understood.
+- **Products:** one per line, `Pipeline Core | maturity | ingestion jobs`, or just `Pipeline Core maturity`. Many fixes mean something different on a new product than on a mature one.
 - **Members and their usernames:** these stay on your machine. They only help the scrubber find and remove names in ticket text.
 - **What's normal for you:** things that look odd in tickets but aren't, so the analyst doesn't flag them.
 
-It all goes into `team.yaml`, which you can edit any time. Everything in it is sent to the analyst except the members section.
+Everything is saved in the analyst's **memory**, a local database file (`wdmwg.db`, nothing to install). `team.yaml` is an editable copy: change it, then `python -m wdmwg team --import team.yaml`. Everything except the members is sent to the analyst.
 
-## 3. Run it on your own tickets
+## 3. Run it
 
-Export one period, then `python -m wdmwg blind --file my_tickets.json --out out/2026-11.json`.
+```bash
+export ANTHROPIC_API_KEY=...          # your own key; one run costs a few cents
+python -m wdmwg run                   # the last 30 days from the source in your setup
+```
 
-- **GitHub:** `gh issue list --state all --json number,title,body,state,labels,createdAt,closedAt,assignees,milestone,comments > my_tickets.json`
-- **Jira CSV:** filter the sprint's issues and export as CSV (all fields). Repeated columns such as Labels and Comment are handled.
-- **Jira JSON:** the response of the Jira search API (`/rest/api/3/search?jql=...&fields=*all`).
+`run` fetches the tickets, reads them, saves the analysis in memory, and opens a report page in your browser. No exports by hand:
 
-Before anything is sent, people become codes (member-1, member-2) in every field, comments included, and the names and emails it finds are removed. `--codes-out out/codes.json` keeps the code map on your machine, so you can look up who member-2 is. Never share that file.
+- **GitHub:** uses your `gh auth login`, or `GITHUB_TOKEN`. Public repositories work without either.
+- **Jira Cloud:** `export JIRA_EMAIL=... JIRA_API_TOKEN=...` (an API token from your Atlassian account, not your password).
 
-## 4. Reading the output
+Other windows: `python -m wdmwg run --since 2026-11-01 --until 2026-11-30`. Already have an export? `python -m wdmwg run --file my_tickets.json` (GitHub JSON, Jira JSON or Jira CSV). Want to see what would be sent first? Add `--dry-run`.
 
-The analysis is a JSON file with five parts:
+Try it without any setup on the sample team: `python -m wdmwg run --file data/sample_october.json`. It's a made-up Data Platform team in October: 30 tickets, a hidden instruction in one ticket and an email address in a comment, so you can see what the scrubber and the analyst do with them.
+
+Before anything is sent, people become codes (member-1, member-2) in every field, comments included, and the names and emails it finds are removed.
+
+## 4. Reading the report
+
+The report page opens by itself (it is also saved in `out/`). From top to bottom:
 
 | Part | What it tells you | What to do with it |
 | --- | --- | --- |
-| **overview** | Where the period went, in a few sentences. | Read it before the retro. Does it match what you remember? |
-| **topics** | Every ticket in one topic, each marked *toward the goal*, *pulled away* or *keeping things running*. | The share of *pulled away* is the honest answer to "why didn't we finish?". It's not a verdict, just where the time went. |
-| **findings** | Up to five, each with its evidence and the 5 W's: why it matters for the goal, what you could do, who owns the next step (a role, never a person), and when to look again. | Pick one or two for the retro. A finding is a question to explore, not an answer. |
-| **context_requests** | What the analyst couldn't tell from the tickets, and why knowing it would change the reading. | Answer them with `wdmwg note` or in `team.yaml`, and the next run is sharper. |
-| **flagged** | Tickets with text that looked like instructions to the AI. | Have a look. Usually harmless, sometimes interesting. |
+| **Where the work went** | One bar: the share of tickets *toward the goal*, *pulled us away* and *keeping things running*, and the same bar for last period once memory has one. | The share pulled away is the honest answer to "why didn't we finish?". It's not a verdict, just where the time went. |
+| **Topics** | Every ticket in one topic, coloured by group. | Look for the topic you didn't plan for. |
+| **Suggested first initiative** | One change most likely to move the goal: why, scope, first week, how you'll know it worked, what it leaves out, and the tickets it's based on. | A starting point from the tickets alone. Check it with your team before you commit. |
+| **What the tickets show** | Up to five findings, each with evidence and the 5 W's: why it matters, what you could do, who owns the next step (a role, never a person), and when to look again. | Pick one or two for the retro. A finding is a question to explore, not an answer. |
+| **Questions only you can answer** | What the analyst couldn't tell from the tickets, and why it would change the reading. | Answer with `wdmwg note`, and the next run is sharper. |
 
-Three questions worth bringing to your next retro, whatever the analysis says:
+The raw analysis is in `out/<period>.json` if you want to build on it.
+
+Three questions worth bringing to your next retro, whatever the report says:
 1. Which topic took more time than we planned, and did we choose that?
 2. Which finding surprised us, and what don't the tickets show about it?
 3. What's one thing we'd do differently next period, and how will we know it worked?
@@ -67,26 +76,26 @@ Three questions worth bringing to your next retro, whatever the analysis says:
 When a finding is wrong, already known, or simply normal for your team, tell it:
 
 ```bash
-python -m wdmwg note --analysis out/2026-11.json --finding 2 --says normal "Finance requests at month end"
+python -m wdmwg note --finding 2 --says normal "Finance requests at month end"
 ```
 
-Notes go into `team.yaml` and are read on every later run. The analyst won't repeat a finding you marked as wrong or known unless something changed.
+Notes go into the memory and are read on every later run. The analyst won't repeat a finding you marked as wrong or known unless something changed. `python -m wdmwg history` shows what the memory holds; `python -m wdmwg report` opens the latest report again.
 
-## 6. Optional: keep a history and compare periods
+## 6. Compare periods, and Exasol
 
-With files, keep one analysis per period and compare them:
+Run once a period and the report compares itself with the last one. To compare any two periods in memory:
 
 ```bash
-python -m wdmwg compare out/2026-10.json out/2026-11.json
+python -m wdmwg compare 2026-10 2026-11
 ```
 
 That shows how the share toward the goal moved, which topics grew or shrank, and which findings are new or gone. No model call, no cost.
 
-If you'd rather keep tickets and analyses in a database, use Exasol or Postgres:
+If your tickets already live in a warehouse, or you want the history there, use Exasol or Postgres:
 
 1. Run `sql/exasol_schema.sql` (or `sql/postgres_schema.sql`). For a local Exasol, Exasol's `exasol/docker-db` Docker image works; check its README for the current command and default login.
 2. `pip install -e ".[exasol]"` (or `".[postgres]"`)
-3. `python -m wdmwg load --file my_tickets.json --exasol localhost:8563 --user sys --period 2026-11`
+3. `python -m wdmwg fetch --out my_tickets.json`, then `python -m wdmwg load --file my_tickets.json --exasol localhost:8563 --user sys --period 2026-11`
 4. `python -m wdmwg blind --exasol localhost:8563 --user sys --period 2026-11 --save --out out/2026-11.json`
 5. Next period, the same again, then `python -m wdmwg compare --exasol localhost:8563 --user sys 2026-10 2026-11`
 
