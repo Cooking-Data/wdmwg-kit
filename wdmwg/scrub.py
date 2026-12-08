@@ -22,8 +22,21 @@ class Scrubber:
     def code(self, login: str) -> str:
         key = login.strip().lower()
         if key not in self.codes:
-            self.codes[key] = f"member-{len(self.codes) + 1}"
+            self.codes[key] = f"member-{len(set(self.codes.values())) + 1}"
         return self.codes[key]
+
+    def register_member(self, names: list[str]) -> None:
+        """All names and usernames of one person share one code."""
+        names = [n for n in names if n and n.strip()]
+        if not names:
+            return
+        existing = next((self.codes[n.strip().lower()] for n in names if n.strip().lower() in self.codes), None)
+        code = existing or self.code(names[0])
+        for n in names:
+            self.codes[n.strip().lower()] = code
+            first = n.strip().split(" ")[0]
+            if " " in n.strip() and len(first) > 2 and first[0].isupper():
+                self.codes.setdefault(first.lower(), code)
 
     def text(self, value: str | None) -> str | None:
         if not value:
@@ -31,7 +44,7 @@ class Scrubber:
         out = EMAIL.sub("[email removed]", value)
         out = MENTION.sub(lambda m: self.code(m.group(1)), out)
         out = NAME_AFTER.sub(lambda m: f"{m.group(1)} [name removed]", out)
-        for login, code in self.codes.items():
+        for login, code in sorted(self.codes.items(), key=lambda kv: -len(kv[0])):
             out = re.sub(rf"\b{re.escape(login)}\b", code, out, flags=re.IGNORECASE)
         return out
 
@@ -42,10 +55,13 @@ def _login(person: Any) -> str:
     return str(person or "")
 
 
-def scrub_issues(issues: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], Scrubber]:
+def scrub_issues(issues: list[dict[str, Any]], members: list[dict[str, Any]] | None = None) -> tuple[list[dict[str, Any]], Scrubber]:
     """Return cleaned issues and the scrubber. The scrubber's code map stays with
-    the caller (the lead's side) and must never be sent to a model or a server."""
+    the caller (the lead's side) and must never be sent to a model or a server.
+    `members` (from the team file) lets it find names and usernames in free text."""
     s = Scrubber()
+    for m in members or []:
+        s.register_member([m.get("name", "")] + list(m.get("aliases") or []))
     for issue in issues:  # register people first so mentions in text resolve to the same code
         for field in ("assignees", "reviewers"):
             for p in issue.get(field) or []:

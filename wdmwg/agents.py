@@ -59,21 +59,38 @@ def _call(stage: str, system: str, payload: dict[str, Any], max_tokens: int = 80
     return parse_json(text)
 
 
-def blind_input(source: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
+def blind_input(source: dict[str, Any], team: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, str]]:
     """Build what the blind analyst sees. Returns the payload and the code map,
-    which stays with the caller and is never sent anywhere."""
-    issues, scrubber = scrub_issues(source["issues"])
+    which stays with the caller and is never sent anywhere. The team file's members
+    only help the scrubber; everything else in the team file goes to the analyst."""
+    from .team import context_for_model
+
+    team = team or {}
+    issues, scrubber = scrub_issues(source["issues"], team.get("members"))
+    period = dict(source.get("period") or {})
+    if team.get("goal", {}).get("period_goal") and not period.get("goal"):
+        period["goal"] = team["goal"]["period_goal"]
+    def scrub_all(v: Any) -> Any:  # free text in the team file can name people too
+        if isinstance(v, str):
+            return scrubber.text(v)
+        if isinstance(v, list):
+            return [scrub_all(x) for x in v]
+        if isinstance(v, dict):
+            return {k: scrub_all(x) for k, x in v.items()}
+        return v
+
     payload = {
-        "period": source.get("period", {}),
-        "products": source.get("products", []),
+        "team": scrub_all(context_for_model(team)),
+        "period": period,
+        "products": source.get("products") or team.get("products", []),
         "last_decisions": source.get("last_decisions", []),
         "tickets": issues,
     }
     return payload, scrubber.codes
 
 
-def run_blind(source: dict[str, Any]) -> tuple[dict[str, Any], dict[str, str]]:
-    payload, codes = blind_input(source)
+def run_blind(source: dict[str, Any], team: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, str]]:
+    payload, codes = blind_input(source, team)
     out = _call("blind", _prompt("blind_analyst"), payload)
     guard(out)
     return out, codes

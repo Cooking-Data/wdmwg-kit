@@ -19,3 +19,10 @@ CREATE TABLE IF NOT EXISTS TICKETS (
 CREATE OR REPLACE VIEW WDMWG_PERIOD_TICKETS AS
 SELECT TICKET_KEY, TITLE, BODY, STATE, LABELS, CREATED_AT, CLOSED_AT, PERIOD_ID, ASSIGNEES, REVIEWERS, COMMENTS
 FROM TICKETS;
+
+-- One analysis per period, so you can compare periods later.
+create table if not exists wdmwg.analyses (
+  period_id varchar(40),
+  output    jsonb,
+  saved_at  timestamp default now()
+);

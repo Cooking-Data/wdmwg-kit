@@ -107,3 +107,48 @@ def load_into_postgres(path: str, dsn: str, period_id: str = "") -> int:
     with psycopg.connect(dsn) as conn, conn.cursor() as cur:
         cur.executemany("insert into wdmwg.tickets values (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)", rows)
     return len(rows)
+
+
+# --- Keeping a history of analyses -------------------------------------------
+
+def save_analysis_exasol(dsn: str, user: str, password: str, schema: str, period_id: str, analysis: dict) -> None:
+    import pyexasol
+
+    conn = pyexasol.connect(dsn=dsn, user=user, password=password, schema=schema)
+    try:
+        conn.execute("DELETE FROM ANALYSES WHERE PERIOD_ID = {p}", {"p": period_id})
+        conn.import_from_iterable([(period_id, json.dumps(analysis))], "ANALYSES", import_params={"columns": ["PERIOD_ID", "OUTPUT"]})
+    finally:
+        conn.close()
+
+
+def load_analysis_exasol(dsn: str, user: str, password: str, schema: str, period_id: str) -> dict:
+    import pyexasol
+
+    conn = pyexasol.connect(dsn=dsn, user=user, password=password, schema=schema)
+    try:
+        row = conn.execute("SELECT OUTPUT FROM ANALYSES WHERE PERIOD_ID = {p}", {"p": period_id}).fetchone()
+    finally:
+        conn.close()
+    if not row:
+        raise LookupError(f"No saved analysis for {period_id}")
+    return json.loads(row[0])
+
+
+def save_analysis_postgres(dsn: str, period_id: str, analysis: dict) -> None:
+    import psycopg
+
+    with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("delete from wdmwg.analyses where period_id = %s", (period_id,))
+        cur.execute("insert into wdmwg.analyses (period_id, output) values (%s, %s)", (period_id, json.dumps(analysis)))
+
+
+def load_analysis_postgres(dsn: str, period_id: str) -> dict:
+    import psycopg
+
+    with psycopg.connect(dsn) as conn, conn.cursor() as cur:
+        cur.execute("select output from wdmwg.analyses where period_id = %s", (period_id,))
+        row = cur.fetchone()
+    if not row:
+        raise LookupError(f"No saved analysis for {period_id}")
+    return row[0] if isinstance(row[0], dict) else json.loads(row[0])

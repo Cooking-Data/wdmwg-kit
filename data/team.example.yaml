@@ -1,0 +1,29 @@
+# Example team file for the sample data. Copy to team.yaml, or run `python -m wdmwg init`.
+# The members section stays local and is never sent to the model.
+team:
+  name: Data Platform
+  tool: github
+goal:
+  period_goal: Give business teams one weekly report they trust
+  focus: Reliable reporting for the business, on a pipeline that runs itself
+capacity:
+  people: 6
+  days_per_period: 18
+  planned_share: 70%
+method:
+  cadence: monthly
+  estimation: points
+  ticket_policy: only bigger pieces
+  support_model: whoever is free
+  intake: mixed
+  done: deployed
+products:
+  - {name: Pipeline Core, stage: maturity, what: Ingestion and transformation jobs}
+  - {name: Reporting Hub, stage: introduction, what: The weekly business report}
+  - {name: Forecast Model, stage: development, what: Demand forecast, paused for now}
+members:
+  - {name: Team Member One, aliases: [t1-m01]}
+  - {name: Team Member Two, aliases: [t1-m02]}
+normal:
+  - Finance requests in the last week of the month
+notes: []
