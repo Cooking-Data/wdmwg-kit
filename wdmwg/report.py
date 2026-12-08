@@ -119,6 +119,9 @@ def render(a: dict, team: dict, period: str, prev: tuple[str, dict] | None = Non
         ("Who owns the next step", f.get("who")), ("When to look again", f.get("when")),
     ]) for i, f in enumerate(a.get("findings") or [], 1))
 
+    retro = "".join(f"<li><b>{escape(str(q.get('question', '')))}</b>"
+                    + (f"<br><span class='muted'>{escape(str(q.get('why', '')))}</span>" if q.get("why") else "") + "</li>"
+                    for q in a.get("retro_questions") or [])
     asks = "".join(f"<li><b>{escape(str(c.get('need', '')))}</b><br><span class='muted'>Saw: {escape(str(c.get('saw', '')).rstrip('.'))}. "
                    f"Why it matters: {escape(str(c.get('why', '')))}</span></li>" for c in a.get("context_requests") or [])
     decisions = "".join(f"<li>{escape(str(d.get('decision', '')))}: <b>{escape(str(d.get('status', '')))}</b></li>" for d in a.get("last_decisions") or [])
@@ -151,6 +154,7 @@ code{{background:#F2F4F6;padding:1px 5px;border-radius:3px}} li{{margin-bottom:1
 <h2>Topics</h2>{_topic_bars(a)}
 {_entries(a)}
 {init_html}
+{f'<h2>Questions for your retro</h2><p class="muted">For the whole team, together. Nobody is singled out.</p><ol>{retro}</ol>' if retro else ''}
 <h2>What the tickets show</h2>{findings or '<p>No findings.</p>'}
 {f'<h2>Questions only you can answer</h2><ol>{asks}</ol><p class="muted">Answer with <code>python -m wdmwg note --finding N --says wrong|known|normal|right "your note"</code>. The analyst reads your notes on every later run.</p>' if asks else ''}
 {f'<h2>Last period&#39;s decisions</h2><ul>{decisions}</ul>' if decisions else ''}

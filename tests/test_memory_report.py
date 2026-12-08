@@ -40,9 +40,11 @@ def test_report_renders_charts_and_initiative():
                                      {"name": "Report", "group": "toward_goal", "ticket_ids": ["3"]}],
          "entries": {"1": "planned", "2": "added_mid"},
          "findings": [{"claim": "c", "evidence": {"tickets": ["1"]}, "why": "w", "what": "x", "who": "lead", "when": "next"}],
-         "first_initiative": {"title": "Pre-release check", "why": "y", "based_on": ["1"]}}
+         "first_initiative": {"title": "Pre-release check", "why": "y", "based_on": ["1"]},
+         "retro_questions": [{"question": "What made the EU bugs hard to catch?", "why": "w", "finding": 1}]}
     html = report.render(a, {"team": {"name": "T"}}, "2026-11", ("2026-10", a))
     assert "<svg" in html and "Pre-release check" in html and "Bugs &lt;x&gt;" in html and "Compared with 2026-10" in html
+    assert "Questions for your retro" in html and "hard to catch" in html
 
 
 def test_github_fetch_shapes_issues(monkeypatch):
