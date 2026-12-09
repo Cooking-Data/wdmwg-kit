@@ -66,3 +66,16 @@ def test_export_rows_shape():
     assert len(rows) == 30 and all(len(r) == 11 for r in rows)
     assert rows[0][7] == "T1-2026-10"
     json.loads(rows[0][10])
+
+
+def test_wider_name_phone_and_mention_removal():
+    from wdmwg.scrub import scrub_issues
+    texts = ["Talked to Maria Lopez about it", "Spoke with the CFO, Anna Becker.", "call +49 170 1234567",
+             "cc @jonas.k please", "Deployed to Pipeline Core on 2026-10-14"]
+    iss = [{"number": 1, "title": "Fix for Anna Becker", "body": t, "assignees": [], "comments": []} for t in texts]
+    out, _ = scrub_issues(iss, [], ["Pipeline Core"])
+    bodies = [o["body"] for o in out]
+    assert "Maria" not in bodies[0] and "Anna" not in bodies[1] and "1234567" not in bodies[2]
+    assert "jonas" not in bodies[3] and ".k" not in bodies[3]
+    assert bodies[4] == "Deployed to Pipeline Core on 2026-10-14"
+    assert "Anna" not in out[0]["title"]

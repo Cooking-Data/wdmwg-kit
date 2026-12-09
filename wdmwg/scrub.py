@@ -1,9 +1,13 @@
 """Replace people with stable codes before any model sees the tickets.
 
-Known people come from assignee, reviewer and comment-author fields. Their
-logins, @mentions and any email address become codes like member-1, member-2. Capitalised
-names after phrases such as "ask" or "ping" are replaced too. Detection is never
-perfect, so callers should say "we remove the names and emails we find".
+Known people come from assignee, reviewer and comment-author fields and the team
+file. Their names, logins and @mentions become codes like member-1, member-2. Emails
+and phone numbers are removed. Capitalised names after
+phrases such as "ask", "ping" or "spoke with", and two capitalised words in a row that
+are not one of your products or your team's name ("Anna Becker"), are removed too.
+A lone first name with no such phrase ("Dana from finance") can still get through:
+detection is never perfect, so say "we remove the names and emails we find", and
+check with --dry-run before you send.
 """
 from __future__ import annotations
 
@@ -11,13 +15,20 @@ import re
 from typing import Any
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
-MENTION = re.compile(r"@([A-Za-z0-9][A-Za-z0-9-]{0,38})")
-NAME_AFTER = re.compile(r"\b((?i:ask|ping|tell|talk to|thanks|thank you|cc))\s+(?!member-)([A-Z][a-z]+)")
+MENTION = re.compile(r"(?<![\w.])@([A-Za-z0-9][A-Za-z0-9._-]{0,60})")
+PHONE = re.compile(r"(?<![\w-])(?:\+\d[\d ()/.-]{6,}\d|0\d{2,4}[ /-]\d{3,}(?:[ -]?\d+)*)(?![\w-])")
+NAME_AFTER = re.compile(r"\b((?i:ask|ping|tell|talk to|talked to|spoke to|spoke with|speak to|met with|meeting with|called|emailed|thanks|thank you|cc|per|according to|assigned to|owned by))\s+(?!member-)([A-Z][a-z]+(?:\s[A-Z][a-z]+)?)")
+FULL_NAME = re.compile(r"\b(?!member-)([A-Z][a-z]{1,20})\s([A-Z][a-z]{2,20})\b")
+COMMON = {"the", "a", "an", "we", "it", "this", "that", "please", "hi", "hello", "thanks", "monday", "tuesday",
+          "wednesday", "thursday", "friday", "saturday", "sunday", "january", "february", "march", "april", "may",
+          "june", "july", "august", "september", "october", "november", "december", "eu", "us", "uk", "new", "old"}
 
 
 class Scrubber:
-    def __init__(self) -> None:
+    def __init__(self, keep: list[str] | None = None) -> None:
         self.codes: dict[str, str] = {}
+        # Words that are not people: your products, team and tool names.
+        self.keep = {w.lower() for k in keep or [] for w in str(k).split()}
 
     def code(self, login: str) -> str:
         key = login.strip().lower()
@@ -38,14 +49,28 @@ class Scrubber:
             if " " in n.strip() and len(first) > 2 and first[0].isupper():
                 self.codes.setdefault(first.lower(), code)
 
-    def text(self, value: str | None) -> str | None:
+    def _mention(self, m: re.Match) -> str:
+        login = m.group(1).rstrip(".-_")
+        return self.code(login) + m.group(1)[len(login):]
+
+    def _full_name(self, m: re.Match) -> str:
+        a, b = m.group(1), m.group(2)
+        if a.lower() in COMMON or a.lower() in self.keep or b.lower() in self.keep:
+            return m.group(0)
+        return "[name removed]"
+
+    def text(self, value: str | None, free_text: bool = True) -> str | None:
+        """free_text: descriptions and comments get the broader name check; titles don't."""
         if not value:
             return value
         out = EMAIL.sub("[email removed]", value)
-        out = MENTION.sub(lambda m: self.code(m.group(1)), out)
+        out = PHONE.sub("[phone removed]", out)
+        out = MENTION.sub(self._mention, out)
         out = NAME_AFTER.sub(lambda m: f"{m.group(1)} [name removed]", out)
         for login, code in sorted(self.codes.items(), key=lambda kv: -len(kv[0])):
             out = re.sub(rf"\b{re.escape(login)}\b", code, out, flags=re.IGNORECASE)
+        if free_text:
+            out = FULL_NAME.sub(self._full_name, out)
         return out
 
 
@@ -55,11 +80,12 @@ def _login(person: Any) -> str:
     return str(person or "")
 
 
-def scrub_issues(issues: list[dict[str, Any]], members: list[dict[str, Any]] | None = None) -> tuple[list[dict[str, Any]], Scrubber]:
+def scrub_issues(issues: list[dict[str, Any]], members: list[dict[str, Any]] | None = None,
+                 keep: list[str] | None = None) -> tuple[list[dict[str, Any]], Scrubber]:
     """Return cleaned issues and the scrubber. The scrubber's code map stays with
     the caller (the lead's side) and must never be sent to a model or a server.
     `members` (from the team file) lets it find names and usernames in free text."""
-    s = Scrubber()
+    s = Scrubber(keep)
     for m in members or []:
         s.register_member([m.get("name", "")] + list(m.get("aliases") or []))
     for issue in issues:  # register people first so mentions in text resolve to the same code

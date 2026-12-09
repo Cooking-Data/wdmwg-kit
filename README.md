@@ -50,7 +50,7 @@ Other windows: `python -m wdmwg run --since 2026-11-01 --until 2026-11-30`. Alre
 
 Try it without any setup on the sample team: `python -m wdmwg run --file data/sample_october.json`. It's a made-up Data Platform team in October: 30 tickets, a hidden instruction in one ticket and an email address in a comment, so you can see what the scrubber and the analyst do with them.
 
-Before anything is sent, people become codes (member-1, member-2) in every field, comments included, and the names and emails it finds are removed.
+Before anything is sent, your team's names and usernames become codes (member-1, member-2) in every field, comments included. Emails, phone numbers, @mentions, names after words like "ask", "ping" or "spoke with", and full names (two capitalised words that aren't one of your products) are removed. A lone first name with nothing around it ("Dana from finance") can still get through, so run `--dry-run` first and read what would be sent.
 
 ## 4. Reading the report
 

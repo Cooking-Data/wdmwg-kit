@@ -68,7 +68,9 @@ def blind_input(source: dict[str, Any], team: dict[str, Any] | None = None) -> t
     from .team import context_for_model
 
     team = team or {}
-    issues, scrubber = scrub_issues(source["issues"], team.get("members"))
+    keep = [p.get("name", "") for p in (source.get("products") or team.get("products") or [])]
+    keep += [str((team.get("team") or {}).get("name") or ""), "Jira", "GitHub", "Exasol"]
+    issues, scrubber = scrub_issues(source["issues"], team.get("members"), keep)
     period = dict(source.get("period") or {})
     if team.get("goal", {}).get("period_goal") and not period.get("goal"):
         period["goal"] = team["goal"]["period_goal"]
@@ -102,7 +104,8 @@ def refine_retro(analysis: dict[str, Any], team: dict[str, Any] | None, feedback
     """Rewrite the three retro questions from what the room said, grounded in the same analysis.
     Only the analysis goes to the model (people are already codes there), never the tickets again."""
     team = team or {}
-    _, scrubber = scrub_issues([], team.get("members"))
+    keep = [p.get("name", "") for p in team.get("products") or []] + [str((team.get("team") or {}).get("name") or "")]
+    _, scrubber = scrub_issues([], team.get("members"), keep)
     def scrub_all(v: Any) -> Any:
         if isinstance(v, str):
             return scrubber.text(v)
