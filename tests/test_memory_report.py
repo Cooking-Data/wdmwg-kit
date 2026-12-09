@@ -81,3 +81,9 @@ def test_refine_retro_sends_no_names_and_needs_three(monkeypatch):
     import pytest
     with pytest.raises(agents.OutputRejected):
         agents.refine_retro({}, team, "x")
+
+
+def test_every_prompt_carries_the_house_rules():
+    from wdmwg import agents
+    for name in ("blind_analyst", "retro_refiner"):
+        assert "House rules" in agents._prompt(name) and "never judge" in agents._prompt(name)

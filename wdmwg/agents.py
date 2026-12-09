@@ -24,7 +24,9 @@ class OutputRejected(ValueError):
 
 
 def _prompt(name: str) -> str:
-    return (ROOT / "prompts" / f"{name}.md").read_text(encoding="utf-8")
+    """Every prompt ends with the same house rules, so all agents promise the same thing."""
+    text = (ROOT / "prompts" / f"{name}.md").read_text(encoding="utf-8")
+    return text + "\n" + (ROOT / "prompts" / "house_rules.md").read_text(encoding="utf-8")
 
 
 def parse_json(text: str) -> dict[str, Any]:
