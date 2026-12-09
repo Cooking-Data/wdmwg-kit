@@ -119,8 +119,8 @@ def render(a: dict, team: dict, period: str, prev: tuple[str, dict] | None = Non
         ("Who owns the next step", f.get("who")), ("When to look again", f.get("when")),
     ]) for i, f in enumerate(a.get("findings") or [], 1))
 
-    retro = "".join(f"<li><b>{escape(str(q.get('question', '')))}</b>"
-                    + (f"<br><span class='muted'>{escape(str(q.get('why', '')))}</span>" if q.get("why") else "") + "</li>"
+    retro = "".join((f"<li><span class='muted'>The tickets show: {escape(str(q.get('tickets_show') or q.get('why') or ''))}</span><br>" if (q.get("tickets_show") or q.get("why")) else "<li>")
+                    + f"<b>{escape(str(q.get('question', '')))}</b></li>"
                     for q in a.get("retro_questions") or [])
     asks = "".join(f"<li><b>{escape(str(c.get('need', '')))}</b><br><span class='muted'>Saw: {escape(str(c.get('saw', '')).rstrip('.'))}. "
                    f"Why it matters: {escape(str(c.get('why', '')))}</span></li>" for c in a.get("context_requests") or [])

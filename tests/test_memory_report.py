@@ -41,7 +41,7 @@ def test_report_renders_charts_and_initiative():
          "entries": {"1": "planned", "2": "added_mid"},
          "findings": [{"claim": "c", "evidence": {"tickets": ["1"]}, "why": "w", "what": "x", "who": "lead", "when": "next"}],
          "first_initiative": {"title": "Pre-release check", "why": "y", "based_on": ["1"]},
-         "retro_questions": [{"question": "What made the EU bugs hard to catch?", "why": "w", "finding": 1}]}
+         "retro_questions": [{"tickets_show": "10 of 30 tickets were fixes", "question": "What made the EU bugs hard to catch?", "finding": 1}]}
     html = report.render(a, {"team": {"name": "T"}}, "2026-11", ("2026-10", a))
     assert "<svg" in html and "Pre-release check" in html and "Bugs &lt;x&gt;" in html and "Compared with 2026-10" in html
     assert "Questions for your retro" in html and "hard to catch" in html
@@ -63,3 +63,21 @@ def test_github_fetch_shapes_issues(monkeypatch):
     issues = fetch.from_github("o/r", date(2026, 11, 1), date(2026, 11, 30))
     assert [i["number"] for i in issues] == [7]
     assert issues[0]["comments"][0]["author"]["login"] == "ana" and issues[0]["body"] == ""
+
+
+def test_refine_retro_sends_no_names_and_needs_three(monkeypatch):
+    from wdmwg import agents
+    sent = {}
+    def fake(stage, system, payload, max_tokens=8000):
+        sent.update(payload)
+        return {"retro_questions": [{"tickets_show": "x", "question": f"Q{i}?"} for i in range(3)], "changed": "c"}
+    monkeypatch.setattr(agents, "_call", fake)
+    team = {"members": [{"name": "Sam Keller", "logins": ["skeller"]}], "normal": ["Sam handles finance asks"]}
+    out = agents.refine_retro({"findings": [], "retro_questions": []}, team, "Ask Sam about support")
+    assert len(out["retro_questions"]) == 3
+    blob = json.dumps(sent)
+    assert "Sam" not in blob and "members" not in blob
+    monkeypatch.setattr(agents, "_call", lambda *a, **k: {"retro_questions": [{"question": "only one"}]})
+    import pytest
+    with pytest.raises(agents.OutputRejected):
+        agents.refine_retro({}, team, "x")

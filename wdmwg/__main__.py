@@ -114,6 +114,8 @@ def main() -> None:
     _source_args(f)
     f.add_argument("--out", required=True)
 
+    rq = sub.add_parser("retro", help="Show the three retro questions and refine them with the room, live")
+    rq.add_argument("--period", help="Default: the latest analysis in memory")
     sub.add_parser("history", help="What the memory holds")
     rp = sub.add_parser("report", help="Open the report of a period in memory again")
     rp.add_argument("--period")
@@ -171,6 +173,33 @@ def main() -> None:
             memory.save_team(team)
         memory.add_note(findings[a.finding - 1], a.says, a.text, period)
         print("Noted in the memory. The analyst reads it on every later run.")
+        return
+
+    if a.cmd == "retro":
+        found = memory.load_analysis(a.period)
+        if not found:
+            raise SystemExit("No analysis in memory yet. Run `python -m wdmwg run` first.")
+        period, analysis = found
+        while True:
+            print(f"\nQuestions for your retro ({period}):\n")
+            for i, q in enumerate(analysis.get("retro_questions") or [], 1):
+                if q.get("tickets_show"):
+                    print(f"   The tickets show: {q['tickets_show']}")
+                print(f"{i}. {q.get('question', '')}\n")
+            said = input("What does the room say? (Enter to keep these, or e.g. 'more about support', 'number 2 is too vague') > ").strip()
+            if not said:
+                break
+            print("Refining ...")
+            try:
+                out = agents.refine_retro(analysis, team, said)
+            except Exception as e:  # keep the meeting going whatever happens
+                print(f"Couldn't refine just now ({type(e).__name__}). Keeping the current questions.")
+                continue
+            analysis = {**analysis, "retro_questions": out["retro_questions"]}
+            if out.get("changed"):
+                print(f"Changed: {out['changed']}")
+        memory.save_analysis(period, analysis, "retro", 0)
+        print("Saved. `python -m wdmwg report` shows them on the report page.")
         return
 
     if a.cmd == "history":

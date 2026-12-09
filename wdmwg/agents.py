@@ -7,11 +7,13 @@ import re
 from pathlib import Path
 from typing import Any
 
+from . import team as teamfile
 from .scrub import scrub_issues
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = {
     "blind": os.environ.get("WDMWG_MODEL_BLIND", "claude-sonnet-5-5"),
+    "retro": os.environ.get("WDMWG_MODEL_RETRO", "claude-haiku-5-5"),
 }
 CODE_IN_TEXT = re.compile(r"\bmember-\d+\b")
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
@@ -94,3 +96,32 @@ def run_blind(source: dict[str, Any], team: dict[str, Any] | None = None) -> tup
     out = _call("blind", _prompt("blind_analyst"), payload)
     guard(out)
     return out, codes
+
+
+def refine_retro(analysis: dict[str, Any], team: dict[str, Any] | None, feedback: str) -> dict[str, Any]:
+    """Rewrite the three retro questions from what the room said, grounded in the same analysis.
+    Only the analysis goes to the model (people are already codes there), never the tickets again."""
+    team = team or {}
+    _, scrubber = scrub_issues([], team.get("members"))
+    def scrub_all(v: Any) -> Any:
+        if isinstance(v, str):
+            return scrubber.text(v)
+        if isinstance(v, list):
+            return [scrub_all(x) for x in v]
+        if isinstance(v, dict):
+            return {k: scrub_all(x) for k, x in v.items()}
+        return v
+    team_ctx = scrub_all(teamfile.context_for_model(team))
+    feedback = scrubber.text(feedback)
+    payload = {
+        "analysis": {k: analysis.get(k) for k in ("overview", "topics", "findings")},
+        "team": team_ctx,
+        "current_questions": analysis.get("retro_questions") or [],
+        "the_room_said": feedback[:1000],
+    }
+    out = _call("retro", _prompt("retro_refiner"), payload, max_tokens=2000)
+    qs = out.get("retro_questions")
+    if not isinstance(qs, list) or len(qs) != 3 or not all(isinstance(q, dict) and q.get("question") for q in qs):
+        raise OutputRejected("needs_three_questions")
+    guard(out)
+    return out

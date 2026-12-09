@@ -193,13 +193,14 @@
       "items": {
         "type": "object",
         "required": [
+          "tickets_show",
           "question"
         ],
         "properties": {
-          "question": {
+          "tickets_show": {
             "type": "string"
           },
-          "why": {
+          "question": {
             "type": "string"
           },
           "finding": {

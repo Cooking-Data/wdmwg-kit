@@ -12,13 +12,10 @@ Do this:
    - when: when to look again (usually next period)
 4. For last period's decisions, say per decision: "done", "open" or "no_evidence", from the tickets only.
 5. Suggest one first initiative under "first_initiative": the single change most likely to move the period goal, built on your strongest finding. Give a short title, why this one (tied to the goal and the evidence), scope (what it covers), first_week (the first concrete step, small enough to start Monday), measure (what you will see in next period's tickets if it works), not_doing (what it deliberately leaves out), and based_on (ticket ids). It is about work and process, never about people. If the tickets cannot support one, say so in "why" and leave the rest empty.
-6. Write exactly 3 retro questions under "retro_questions", for the whole team to discuss together in the meeting. They must be team-wide:
-   - every person in the team can answer from their own week, whatever product or tickets they worked on;
-   - no ticket numbers, no single product, no topic only one or two people touched (turn a narrow finding into the pattern behind it: "EU bugs in Pipeline Core" becomes "Which kind of fix kept coming back for us?");
-   - each asks one thing, is neutral, points at the work or the way of working, never at a person, a role or a hint of blame;
-   - the tickets cannot answer it, so the room has something to add;
-   - together they cover where the time went, what got in the way, and one thing to change next period.
-   Give each as {"question", "why", "finding"} where "why" says in one line which pattern it comes from and "finding" is the finding number.
+6. Write exactly 3 retro questions under "retro_questions", for the whole team to discuss together in the meeting. Each has two parts:
+   - "tickets_show": one line of what you saw in these tickets, specific and with numbers (for example "10 of 30 tickets were Pipeline Core fixes and incidents, both P1s after a release"). This is what makes the question about this team and not any team.
+   - "question": one question the whole team can answer, whatever product or tickets each person worked on. No ticket numbers in the question, and no topic only one or two people touched: ask about the pattern behind what you saw ("Which kind of fix kept coming back for us, and what made it come back?"). One thing per question, neutral, about the work or the way of working, never a person, a role or a hint of blame. The tickets cannot answer it, so the room has something to add.
+   Together the three cover where the time went, what got in the way, and one thing to change next period. Also give "finding" (the finding number it comes from).
 7. Write up to 5 context requests for the lead. Each says what you saw, what you need to know, and why it would change your reading, with one-tap answers.
 
 Use the team file:
