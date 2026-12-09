@@ -61,7 +61,7 @@ The report page opens by itself (it is also saved in `out/`). From top to bottom
 | **Where the work went** | One bar: the share of tickets *toward the goal*, *pulled us away* and *keeping things running*, and the same bar for last period once memory has one. | The share pulled away is the honest answer to "why didn't we finish?". It's not a verdict, just where the time went. |
 | **Topics** | Every ticket in one topic, coloured by group. | Look for the topic you didn't plan for. |
 | **Suggested first initiative** | One change most likely to move the goal: why, scope, first week, how you'll know it worked, what it leaves out, and the tickets it's based on. | A starting point from the tickets alone. Check it with your team before you commit. |
-| **Questions for your retro** | Three to five questions for the whole team, built on the findings. | Bring them to the retro as they are. They point at the work, never at a person. |
+| **Questions for your retro** | Three questions for the whole team, built on the patterns in the findings. Everyone can answer them, whatever they worked on. | Run the kit during the retro and put them on the screen. They point at the work, never at a person. |
 | **What the tickets show** | Up to five findings, each with evidence and the 5 W's: why it matters, what you could do, who owns the next step (a role, never a person), and when to look again. | Pick one or two for the retro. A finding is a question to explore, not an answer. |
 | **Questions only you can answer** | What the analyst couldn't tell from the tickets, and why it would change the reading. | Answer with `wdmwg note`, and the next run is sharper. |
 

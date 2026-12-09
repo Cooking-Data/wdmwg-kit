@@ -189,7 +189,7 @@
     },
     "retro_questions": {
       "type": "array",
-      "maxItems": 5,
+      "maxItems": 3,
       "items": {
         "type": "object",
         "required": [
@@ -206,7 +206,8 @@
             "type": "integer"
           }
         }
-      }
+      },
+      "minItems": 3
     }
   }
 }
