@@ -105,6 +105,9 @@ def main() -> None:
 
     r = sub.add_parser("run", help="Fetch a period's tickets, analyse them, save to memory, open the report")
     _source_args(r)
+    r.add_argument("--exasol", metavar="HOST:PORT", help="Also save the products, tickets and analysis into your Exasol")
+    r.add_argument("--user", help="Exasol user (with --exasol)")
+    r.add_argument("--schema", default="WDMWG", help="Exasol schema (default WDMWG)")
     r.add_argument("--goal", default="", help="Overrides the goal in the setup")
     r.add_argument("--out-dir", default="out")
     r.add_argument("--no-open", action="store_true", help="Do not open the report in the browser")
@@ -254,6 +257,13 @@ def main() -> None:
         print(f"\nSaved to the memory as {period}.")
         if init.get("title"):
             print(f"Suggested first initiative: {init['title']}")
+        if a.exasol:
+            try:
+                done = sources.save_run_exasol(a.exasol, a.user, _password(), a.schema, period,
+                                               data["issues"], team.get("products") or [], out)
+                print(f"Saved to Exasol ({a.exasol}, schema {a.schema}): {done['tickets']} tickets, {done['products']} products, the analysis for {period}.")
+            except Exception as e:  # the report is already open; a database problem must not hide it
+                print(f"Could not save to Exasol: {e}\nThe report and the memory are saved. Fix the connection and run the same command again.")
         print("Tell the analyst what it got wrong:  python -m wdmwg note --finding N --says wrong|known|normal|right \"...\"")
         return
 

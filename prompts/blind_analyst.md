@@ -4,7 +4,7 @@ Input (JSON): the team file (goal and focus, capacity, way of working, products 
 
 Do this:
 1. Group the tickets into topics (product plus kind of work, for example "Pipeline Core bug fixes"). For each topic give the ticket ids and the count, and put it in one group: "toward_goal", "pulled_away" or "keeping_running".
-2. Classify each ticket's entry: "planned", "added_mid", "carried_over", or "unclear".
+2. Classify each ticket's entry: "planned", "added_mid", "carried_over", or "unclear". Give "entries" as one object mapping ticket id to entry, for example {"#12": "planned"}, not a list.
 3. Write up to 5 findings. Each needs evidence (ticket ids and counts, and last period if you have it) and the 5 W's:
    - why: why it matters for the period goal
    - what: what could be done if it stays or if it changes

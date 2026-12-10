@@ -33,6 +33,8 @@ def parse_json(text: str) -> dict[str, Any]:
     t = text.strip()
     t = re.sub(r"^```(?:json)?\s*", "", t)
     t = re.sub(r"\s*```$", "", t)
+    if not t.startswith("{") and "{" in t and "}" in t:  # the model added a sentence around the JSON
+        t = t[t.index("{"): t.rindex("}") + 1]
     data = json.loads(t)
     if not isinstance(data, dict):
         raise OutputRejected("not_an_object")
@@ -49,7 +51,7 @@ def guard(output: dict[str, Any], routing_keys: tuple[str, ...] = ("routing",)) 
         raise OutputRejected("person_code_in_text")
 
 
-def _call(stage: str, system: str, payload: dict[str, Any], max_tokens: int = 8000) -> dict[str, Any]:
+def _call(stage: str, system: str, payload: dict[str, Any], max_tokens: int = 16000) -> dict[str, Any]:
     import anthropic  # pip install anthropic
 
     client = anthropic.Anthropic()  # reads ANTHROPIC_API_KEY
@@ -60,7 +62,14 @@ def _call(stage: str, system: str, payload: dict[str, Any], max_tokens: int = 80
         messages=[{"role": "user", "content": json.dumps(payload, ensure_ascii=False)}],
     )
     text = "".join(block.text for block in msg.content if getattr(block, "type", "") == "text")
-    return parse_json(text)
+    try:
+        return parse_json(text)
+    except json.JSONDecodeError as e:
+        shown = text.strip()[:300] or "(empty)"
+        raise OutputRejected(
+            f"The model did not return JSON (stop reason: {msg.stop_reason}, {len(text)} characters). "
+            f"It started with: {shown}"
+        ) from e
 
 
 def blind_input(source: dict[str, Any], team: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, str]]:
@@ -97,9 +106,19 @@ def blind_input(source: dict[str, Any], team: dict[str, Any] | None = None) -> t
 
 def run_blind(source: dict[str, Any], team: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, str]]:
     payload, codes = blind_input(source, team)
-    out = _call("blind", _prompt("blind_analyst"), payload)
-    guard(out)
-    return out, codes
+    last: OutputRejected | None = None
+    for attempt in range(3):  # the model sometimes names a person code in text; the guard rejects it, so ask again
+        if last is not None:
+            payload = {**payload, "correction": (
+                f"Your previous answer was rejected ({last}). Never write a person code such as member-1 or an email address "
+                "in any text field. Refer to roles or to the work, never to people. Answer again with the same JSON shape.")}
+        out = _call("blind", _prompt("blind_analyst"), payload)
+        try:
+            guard(out)
+            return out, codes
+        except OutputRejected as e:
+            last = e
+    raise last  # type: ignore[misc]
 
 
 def refine_retro(analysis: dict[str, Any], team: dict[str, Any] | None, feedback: str) -> dict[str, Any]:

@@ -152,3 +152,56 @@ def load_analysis_postgres(dsn: str, period_id: str) -> dict:
     if not row:
         raise LookupError(f"No saved analysis for {period_id}")
     return row[0] if isinstance(row[0], dict) else json.loads(row[0])
+
+
+# --- One run into Exasol: products, tickets and the analysis ---------------------
+
+_EXASOL_DDL = [
+    "CREATE SCHEMA IF NOT EXISTS {schema}",
+    "OPEN SCHEMA {schema}",
+    """CREATE TABLE IF NOT EXISTS TICKETS (
+      TICKET_KEY VARCHAR(40) PRIMARY KEY, TITLE VARCHAR(500), BODY VARCHAR(20000), STATE VARCHAR(30),
+      LABELS VARCHAR(2000), CREATED_AT TIMESTAMP, CLOSED_AT TIMESTAMP, PERIOD_ID VARCHAR(40),
+      ASSIGNEES VARCHAR(2000), REVIEWERS VARCHAR(2000), COMMENTS VARCHAR(200000))""",
+    """CREATE TABLE IF NOT EXISTS PRODUCTS (
+      PERIOD_ID VARCHAR(40), NAME VARCHAR(200), STAGE VARCHAR(40), WHAT VARCHAR(1000),
+      SAVED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""",
+    """CREATE TABLE IF NOT EXISTS ANALYSES (
+      PERIOD_ID VARCHAR(40), OUTPUT VARCHAR(2000000), SAVED_AT TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""",
+]
+
+
+def save_run_exasol(dsn: str, user: str, password: str, schema: str, period_id: str,
+                    issues: list[dict[str, Any]], products: list[dict[str, Any]], analysis: dict) -> dict[str, int]:
+    """Save a run's products, tickets and analysis into your own Exasol. Safe to repeat for the same period.
+
+    Creates the schema and tables if they are missing. Tickets are written as they came from the source
+    (your own database), so keep the schema private. Members of the team are not saved.
+    """
+    import pyexasol
+
+    ticket_rows = _export_rows(issues, period_id)
+    product_rows = [(period_id, (x.get("name") or "")[:200], (x.get("stage") or "")[:40], (x.get("what") or "")[:1000])
+                    for x in products or [] if x.get("name")]
+    opts = {}
+    if dsn.split(":")[0] in ("localhost", "127.0.0.1"):
+        import ssl  # a local Docker Exasol has a self-signed certificate
+        opts["websocket_sslopt"] = {"cert_reqs": ssl.CERT_NONE}
+    conn = pyexasol.connect(dsn=dsn, user=user, password=password, schema="", **opts)
+    try:
+        for stmt in _EXASOL_DDL:
+            conn.execute(stmt.format(schema=schema))
+        for row in ticket_rows:
+            conn.execute("DELETE FROM TICKETS WHERE TICKET_KEY = {k}", {"k": row[0]})
+        if ticket_rows:
+            conn.import_from_iterable(ticket_rows, "TICKETS")
+        conn.execute("DELETE FROM PRODUCTS WHERE PERIOD_ID = {p}", {"p": period_id})
+        if product_rows:
+            conn.import_from_iterable(product_rows, "PRODUCTS",
+                                      import_params={"columns": ["PERIOD_ID", "NAME", "STAGE", "WHAT"]})
+        conn.execute("DELETE FROM ANALYSES WHERE PERIOD_ID = {p}", {"p": period_id})
+        conn.import_from_iterable([(period_id, json.dumps(analysis))], "ANALYSES",
+                                  import_params={"columns": ["PERIOD_ID", "OUTPUT"]})
+    finally:
+        conn.close()
+    return {"tickets": len(ticket_rows), "products": len(product_rows), "analyses": 1}

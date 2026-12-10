@@ -65,8 +65,12 @@ def _topic_bars(a: dict, width: int = 640) -> str:
 
 def _entries(a: dict) -> str:
     counts: dict[str, int] = {}
-    for v in (a.get("entries") or {}).values():
-        counts[v] = counts.get(v, 0) + 1
+    raw = a.get("entries") or {}
+    # The schema says {ticket: entry}, but the model sometimes answers [{"ticket_id": ..., "entry": ...}]. Accept both.
+    values = [x.get("entry") for x in raw if isinstance(x, dict)] if isinstance(raw, list) else list(raw.values())
+    for v in values:
+        if v in ENTRY:
+            counts[v] = counts.get(v, 0) + 1
     if not counts:
         return ""
     total = sum(counts.values())

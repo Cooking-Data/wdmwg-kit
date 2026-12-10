@@ -4,6 +4,14 @@ Your board shows what was planned. Your team knows what happened. This kit is th
 
 Free to use and build on. The full product, which brings in your team and turns the conversation into decisions, lives at liorbarak.com.
 
+## Quick start: see it work in two minutes
+
+Install (section 1), set `ANTHROPIC_API_KEY`, then run the made-up sample team. No setup, no tickets of your own needed:
+
+```bash
+python -m wdmwg run --file data/sample_october.json
+```
+
 ## 1. Install (2 minutes)
 
 You need Python 3.10 or newer. On a Mac the command is `python3`.
@@ -91,6 +99,17 @@ python -m wdmwg compare 2026-10 2026-11
 ```
 
 That shows how the share toward the goal moved, which topics grew or shrank, and which findings are new or gone. No model call, no cost.
+
+**One command into Exasol.** Add `--exasol` to `run` and the products from your setup, the tickets and the analysis are saved in your own Exasol, in schema `WDMWG` (created if missing). Running the same period again replaces it, so it is safe to repeat.
+
+```bash
+pip install -e ".[exasol]"
+export EXASOL_PASSWORD=...
+python -m wdmwg run --exasol localhost:8563 --user sys
+python -m wdmwg run --file data/sample_october.json --exasol localhost:8563 --user sys   # or the sample
+```
+
+Tickets are saved as they came from the source, including who they were assigned to, so keep that schema private. The team members from your setup are not saved. If Exasol is unreachable, the report still opens and the run can be repeated.
 
 If your tickets already live in a warehouse, or you want the history there, use Exasol or Postgres:
 
