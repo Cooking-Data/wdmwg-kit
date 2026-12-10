@@ -21,7 +21,7 @@ git clone https://github.com/Cooking-Data/wdmwg-kit.git
 cd wdmwg-kit
 python3 -m venv .venv && source .venv/bin/activate     # after this, `python` works too
 pip install -e ".[dev]"
-pytest -q                                               # checks everything works, no API key needed
+python -m pytest -q                                            # checks everything works, no API key needed
 ```
 
 ## 2. Set up your team (5 minutes, once)
