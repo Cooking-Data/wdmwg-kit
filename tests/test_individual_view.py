@@ -40,3 +40,17 @@ def test_team_payload_unchanged_without_me():
 def test_prompt_gets_the_individual_addendum_only_when_asked():
     assert "Individual view" in agents._prompt("blind_analyst", "individual_view")
     assert "Individual view" not in agents._prompt("blind_analyst")
+
+
+def test_me_is_never_saved(tmp_path, monkeypatch):
+    import sys, json as j
+    from wdmwg import __main__ as m, memory
+    saved = []
+    monkeypatch.setattr(memory, "save_analysis", lambda *a, **k: saved.append(a))
+    monkeypatch.setattr(m.agents, "run_blind", lambda d, t, me=None: ({"overview": "x", "mode": "individual", "findings": []}, {}))
+    f = tmp_path / "t.json"
+    f.write_text(j.dumps({"issues": _issues(), "period": {"id": "P"}}))
+    monkeypatch.setattr(sys, "argv", ["wdmwg", "--team", str(tmp_path / "none.yaml"), "run", "--file", str(f), "--me", "anna", "--no-open", "--out-dir", str(tmp_path / "out")])
+    m.main()
+    assert saved == []
+    assert [p.name for p in (tmp_path / "out").iterdir()] == ["report-P-me.html"]

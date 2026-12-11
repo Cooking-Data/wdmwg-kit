@@ -161,7 +161,7 @@ python -m wdmwg run --me anna,abecker
 
 - Only tickets assigned to you are read. Nobody else's tickets are sent anywhere; people in your comments are still replaced by codes.
 - The report is written to you ("you", "your"): how your tickets split between toward the goal, pulled away and keeping things running, and three questions to think about or take to your 1-1. It never compares you with the team or anyone else.
-- It is saved under its own period (for example `2026-11-me`), so it never overwrites the team's analysis. It cannot be combined with `--exasol`: your view stays on your machine.
+- Nothing is stored. Not in the memory, not as a data file, not in a database. The only file is the report page in `out/`: delete it when you are done. `--me` cannot be combined with `--exasol` or `--save`.
 - Tickets cannot see meetings, reviews, helping others or blocked time. With few tickets, the reading sticks to counts.
 
-This is a branch for trying first. The team view is unchanged.
+The team view is unchanged.

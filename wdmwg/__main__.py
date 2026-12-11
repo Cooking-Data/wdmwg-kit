@@ -277,6 +277,10 @@ def main() -> None:
             return
         print(f"Reading {len(data['issues'])} tickets. This takes about a minute ...")
         out, _codes = agents.run_blind(data, team, me)
+        if me:  # your own view is never stored: not in the memory, not as a data file. Only the report page is written.
+            _open_report(out, team, period, a.out_dir, a.no_open, keep_previous=False)
+            print(f"\nNothing was saved to the memory. The report page is the only file; delete it when you are done: {Path(a.out_dir) / f'report-{period}.html'}")
+            return
         memory.save_analysis(period, out, label, len(data["issues"]))
         _write(str(Path(a.out_dir) / f"{period}.json"), out)
         _open_report(out, team, period, a.out_dir, a.no_open)
@@ -340,8 +344,8 @@ def main() -> None:
         print("No team file yet. Run `python -m wdmwg init` first for a sharper reading.\n")
     me = None
     if a.me:
-        if a.save and (a.exasol or a.postgres):
-            raise SystemExit("--me cannot be saved into a shared database. Leave out --save, or use a file.")
+        if a.save:
+            raise SystemExit("--me results are never saved. Leave out --save.")
         me = _only_me(data, team, a.me)
 
     if a.dry_run:
@@ -366,8 +370,8 @@ def main() -> None:
         print(f"Saved the analysis for {period}.")
 
 
-def _open_report(out: dict, team: dict, period: str, out_dir: str, no_open: bool) -> None:
-    prev = memory.previous_analysis(period)
+def _open_report(out: dict, team: dict, period: str, out_dir: str, no_open: bool, keep_previous: bool = True) -> None:
+    prev = memory.previous_analysis(period) if keep_previous else None
     path = Path(out_dir) / f"report-{period}.html"
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(report.render(out, team, period, prev), encoding="utf-8")
