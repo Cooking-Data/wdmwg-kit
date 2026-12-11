@@ -80,14 +80,39 @@ def _login(person: Any) -> str:
     return str(person or "")
 
 
+def expand_me(me: list[str], members: list[dict[str, Any]] | None = None) -> set[str]:
+    """Every name and username of the person, lower-cased. If a name matches a member in
+    the team file, all of that member's names and aliases count too."""
+    names = {n.strip().lower() for n in me if n and n.strip()}
+    for m in members or []:
+        own = {n.strip().lower() for n in [m.get("name", "")] + list(m.get("aliases") or []) if n and n.strip()}
+        if own & names:
+            names |= own
+    return names
+
+
+def only_mine(issues: list[dict[str, Any]], me: list[str], members: list[dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """The tickets assigned to this person. Everything else is dropped before anything is scrubbed or sent."""
+    names = expand_me(me, members)
+    return [i for i in issues if any(_login(p).strip().lower() in names for p in i.get("assignees") or [])]
+
+
 def scrub_issues(issues: list[dict[str, Any]], members: list[dict[str, Any]] | None = None,
-                 keep: list[str] | None = None) -> tuple[list[dict[str, Any]], Scrubber]:
+                 keep: list[str] | None = None, me: list[str] | None = None) -> tuple[list[dict[str, Any]], Scrubber]:
     """Return cleaned issues and the scrubber. The scrubber's code map stays with
     the caller (the lead's side) and must never be sent to a model or a server.
     `members` (from the team file) lets it find names and usernames in free text."""
     s = Scrubber(keep)
     for m in members or []:
         s.register_member([m.get("name", "")] + list(m.get("aliases") or []))
+    if me:  # the person themself is "you", everywhere: assignee fields, @mentions and plain names
+        mine = expand_me(me, members)
+        codes = {s.codes[n] for n in mine if n in s.codes}
+        for k, v in list(s.codes.items()):
+            if v in codes:
+                s.codes[k] = "you"
+        for n in mine:
+            s.codes[n] = "you"
     for issue in issues:  # register people first so mentions in text resolve to the same code
         for field in ("assignees", "reviewers"):
             for p in issue.get(field) or []:

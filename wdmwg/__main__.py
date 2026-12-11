@@ -14,6 +14,7 @@
   python -m wdmwg load --file my_tickets.json --exasol localhost:8563 --user sys
   python -m wdmwg blind --exasol localhost:8563 --user sys --period 2026-11 --save
   python -m wdmwg compare --exasol localhost:8563 --user sys 2026-10 2026-11
+  python -m wdmwg run --me anna,abecker                  # only your own tickets, against the goal
 """
 from __future__ import annotations
 
@@ -92,6 +93,25 @@ def _collect(a: argparse.Namespace, team: dict) -> tuple[dict, str, str]:
     return data, period, label
 
 
+def _me_args(p: argparse.ArgumentParser) -> None:
+    p.add_argument("--me", metavar="NAMES", help="Only your own tickets, read as 'your period against the goal'. "
+                   "Your usernames, comma separated (Jira and GitHub names can differ), for example --me anna,abecker")
+
+
+def _only_me(data: dict, team: dict, me: str) -> list[str]:
+    """Keep only this person's tickets in `data`; return the names. Nothing else is read further."""
+    from .scrub import only_mine
+    names = [n.strip() for n in me.split(",") if n.strip()]
+    mine = only_mine(data["issues"], names, team.get("members"))
+    if not mine:
+        raise SystemExit(f"No tickets are assigned to {', '.join(names)} in this period. Check the usernames (Jira and GitHub use different ones) or widen the window with --since.")
+    print(f"Your own tickets only: {len(mine)} of {len(data['issues'])}. Nobody else's tickets are read.")
+    if len(mine) < 8:
+        print("That is a small number. The reading will stay with counts.")
+    data["issues"] = mine
+    return names
+
+
 def _load_team(path: str) -> dict:
     return memory.load_team() or teamfile.load(path)
 
@@ -109,6 +129,7 @@ def main() -> None:
     r.add_argument("--user", help="Exasol user (with --exasol)")
     r.add_argument("--schema", default="WDMWG", help="Exasol schema (default WDMWG)")
     r.add_argument("--goal", default="", help="Overrides the goal in the setup")
+    _me_args(r)
     r.add_argument("--out-dir", default="out")
     r.add_argument("--no-open", action="store_true", help="Do not open the report in the browser")
     r.add_argument("--dry-run", action="store_true", help="Show what would be sent, without calling the model")
@@ -131,6 +152,7 @@ def main() -> None:
     _db_args(b)
     b.add_argument("--period", help="Period id, for example 2026-11")
     b.add_argument("--goal", default="", help="Overrides the goal in the team file")
+    _me_args(b)
     b.add_argument("--out")
     b.add_argument("--save", action="store_true", help="Also keep the analysis in the database, for compare")
     b.add_argument("--codes-out", help="Where to keep the code-to-name map. Keep it private.")
@@ -240,16 +262,21 @@ def main() -> None:
     if a.cmd == "run":
         if not team:
             print("No setup yet. Run `python -m wdmwg init` first for a sharper reading.\n")
+        if a.me and a.exasol:
+            raise SystemExit("--me and --exasol cannot be combined: your own view stays on your machine and never goes into the team tables.")
         data, period, label = _collect(a, team)
         if a.goal:
             data.setdefault("period", {})["goal"] = a.goal
+        me = _only_me(data, team, a.me) if a.me else None
+        if me:
+            period = f"{period}-me"  # kept apart from the team's analysis for the same period
         if a.dry_run:
-            payload, codes = agents.blind_input(data, team)
+            payload, codes = agents.blind_input(data, team, me)
             print(f"{len(payload['tickets'])} tickets, {len(set(codes.values()))} people replaced by codes. Payload:")
             _write(None, payload)
             return
         print(f"Reading {len(data['issues'])} tickets. This takes about a minute ...")
-        out, _codes = agents.run_blind(data, team)
+        out, _codes = agents.run_blind(data, team, me)
         memory.save_analysis(period, out, label, len(data["issues"]))
         _write(str(Path(a.out_dir) / f"{period}.json"), out)
         _open_report(out, team, period, a.out_dir, a.no_open)
@@ -311,13 +338,18 @@ def main() -> None:
         raise SystemExit("Choose --file, --exasol or --postgres.")
     if not team:
         print("No team file yet. Run `python -m wdmwg init` first for a sharper reading.\n")
+    me = None
+    if a.me:
+        if a.save and (a.exasol or a.postgres):
+            raise SystemExit("--me cannot be saved into a shared database. Leave out --save, or use a file.")
+        me = _only_me(data, team, a.me)
 
     if a.dry_run:
-        payload, codes = agents.blind_input(data, team)
+        payload, codes = agents.blind_input(data, team, me)
         print(f"{len(payload['tickets'])} tickets, {len(set(codes.values()))} people replaced by codes. Payload:")
         _write(None, payload)
         return
-    out, codes = agents.run_blind(data, team)
+    out, codes = agents.run_blind(data, team, me)
     _write(a.out, out)
     if a.codes_out:
         _write(a.codes_out, codes)

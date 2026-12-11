@@ -149,3 +149,19 @@ It runs on your machine, with your own Anthropic key, and nothing is shared: no 
 ## Licence
 
 MIT. Use it, change it, ship it. See `LICENSE` and `CONTRIBUTING.md`.
+
+## Your own view: where did *my* period go?
+
+The same analyst, pointed at one person. Add `--me` with your username (Jira and GitHub names can differ, so a few are allowed):
+
+```
+python -m wdmwg run --me anna,abecker --dry-run   # check what would be sent
+python -m wdmwg run --me anna,abecker
+```
+
+- Only tickets assigned to you are read. Nobody else's tickets are sent anywhere; people in your comments are still replaced by codes.
+- The report is written to you ("you", "your"): how your tickets split between toward the goal, pulled away and keeping things running, and three questions to think about or take to your 1-1. It never compares you with the team or anyone else.
+- It is saved under its own period (for example `2026-11-me`), so it never overwrites the team's analysis. It cannot be combined with `--exasol`: your view stays on your machine.
+- Tickets cannot see meetings, reviews, helping others or blocked time. With few tickets, the reading sticks to counts.
+
+This is a branch for trying first. The team view is unchanged.

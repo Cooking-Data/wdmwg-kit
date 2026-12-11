@@ -103,7 +103,8 @@ def _evidence(e: Any) -> str:
 
 
 def render(a: dict, team: dict, period: str, prev: tuple[str, dict] | None = None) -> str:
-    name = escape(str((team.get("team") or {}).get("name") or "Your team"))
+    solo = a.get("mode") == "individual"
+    name = escape("Your own tickets" if solo else str((team.get("team") or {}).get("name") or "Your team"))
     goal = escape(str((team.get("goal") or {}).get("period_goal") or ""))
     totals = _group_totals(a)
     total = sum(totals.values())
@@ -149,19 +150,19 @@ code{{background:#F2F4F6;padding:1px 5px;border-radius:3px}} li{{margin-bottom:1
 @media print{{body{{background:#fff}}}}
 </style></head><body><main>
 <p class="eyebrow">{name} · {escape(period)}</p>
-<h1>Where the work went</h1>
+<h1>{"Where your work went" if solo else "Where the work went"}</h1>
 {f'<p>The goal was: <b>{goal}</b></p>' if goal else ''}
 <p>{escape(str(a.get('overview', '')))}</p>
-<h2>{total} tickets, by what they did for the goal</h2>
+<h2>{total} {"of your tickets" if solo else "tickets"}, by what they did for the goal</h2>
 {_stack(totals)}<div class="legend">{legend}</div>
 {_compare(a, prev)}
 <h2>Topics</h2>{_topic_bars(a)}
 {_entries(a)}
 {init_html}
-{f'<h2>Questions for your retro</h2><p class="muted">For the whole team, together. Nobody is singled out.</p><ol>{retro}</ol>' if retro else ''}
+{(f'<h2>Questions for you</h2><p class="muted">To think about, or to take to your 1-1. Only you see this page.</p><ol>{retro}</ol>' if solo else f'<h2>Questions for your retro</h2><p class="muted">For the whole team, together. Nobody is singled out.</p><ol>{retro}</ol>') if retro else ''}
 <h2>What the tickets show</h2>{findings or '<p>No findings.</p>'}
 {f'<h2>Questions only you can answer</h2><ol>{asks}</ol><p class="muted">Answer with <code>python -m wdmwg note --finding N --says wrong|known|normal|right "your note"</code>. The analyst reads your notes on every later run.</p>' if asks else ''}
 {f'<h2>Last period&#39;s decisions</h2><ul>{decisions}</ul>' if decisions else ''}
 {f'<p class="muted">Tickets with text that looked like instructions to the analyst were ignored and flagged: {flagged}.</p>' if flagged else ''}
-<p class="muted" style="margin-top:40px">Made with wdmwg-kit. Counts are tickets, not effort. People were replaced by codes before anything was sent to the model.</p>
+<p class="muted" style="margin-top:40px">Made with wdmwg-kit. Counts are tickets, not effort; meetings, reviews and blocked time are not in tickets. People were replaced by codes before anything was sent to the model.</p>
 </main></body></html>"""

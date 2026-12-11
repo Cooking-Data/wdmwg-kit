@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Any
 
 from . import team as teamfile
-from .scrub import scrub_issues
+from .scrub import only_mine, scrub_issues
 
 ROOT = Path(__file__).resolve().parent.parent
 MODELS = {
@@ -23,9 +23,12 @@ class OutputRejected(ValueError):
     pass
 
 
-def _prompt(name: str) -> str:
-    """Every prompt ends with the same house rules, so all agents promise the same thing."""
+def _prompt(name: str, extra: str | None = None) -> str:
+    """Every prompt ends with the same house rules, so all agents promise the same thing.
+    `extra` is an addendum placed before the house rules, for example the individual view."""
     text = (ROOT / "prompts" / f"{name}.md").read_text(encoding="utf-8")
+    if extra:
+        text += "\n" + (ROOT / "prompts" / f"{extra}.md").read_text(encoding="utf-8")
     return text + "\n" + (ROOT / "prompts" / "house_rules.md").read_text(encoding="utf-8")
 
 
@@ -72,7 +75,7 @@ def _call(stage: str, system: str, payload: dict[str, Any], max_tokens: int = 16
         ) from e
 
 
-def blind_input(source: dict[str, Any], team: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, str]]:
+def blind_input(source: dict[str, Any], team: dict[str, Any] | None = None, me: list[str] | None = None) -> tuple[dict[str, Any], dict[str, str]]:
     """Build what the blind analyst sees. Returns the payload and the code map,
     which stays with the caller and is never sent anywhere. The team file's members
     only help the scrubber; everything else in the team file goes to the analyst."""
@@ -81,7 +84,8 @@ def blind_input(source: dict[str, Any], team: dict[str, Any] | None = None) -> t
     team = team or {}
     keep = [p.get("name", "") for p in (source.get("products") or team.get("products") or [])]
     keep += [str((team.get("team") or {}).get("name") or ""), "Jira", "GitHub", "Exasol"]
-    issues, scrubber = scrub_issues(source["issues"], team.get("members"), keep)
+    issues_in = only_mine(source["issues"], me, team.get("members")) if me else source["issues"]
+    issues, scrubber = scrub_issues(issues_in, team.get("members"), keep, me)
     period = dict(source.get("period") or {})
     if team.get("goal", {}).get("period_goal") and not period.get("goal"):
         period["goal"] = team["goal"]["period_goal"]
@@ -101,18 +105,22 @@ def blind_input(source: dict[str, Any], team: dict[str, Any] | None = None) -> t
         "last_decisions": source.get("last_decisions", []),
         "tickets": issues,
     }
+    if me:
+        payload["viewer"] = {"mode": "individual", "note": "These are the reader's own tickets only. In every text, the reader is 'you'."}
     return payload, scrubber.codes
 
 
-def run_blind(source: dict[str, Any], team: dict[str, Any] | None = None) -> tuple[dict[str, Any], dict[str, str]]:
-    payload, codes = blind_input(source, team)
+def run_blind(source: dict[str, Any], team: dict[str, Any] | None = None, me: list[str] | None = None) -> tuple[dict[str, Any], dict[str, str]]:
+    payload, codes = blind_input(source, team, me)
     last: OutputRejected | None = None
     for attempt in range(3):  # the model sometimes names a person code in text; the guard rejects it, so ask again
         if last is not None:
             payload = {**payload, "correction": (
                 f"Your previous answer was rejected ({last}). Never write a person code such as member-1 or an email address "
                 "in any text field. Refer to roles or to the work, never to people. Answer again with the same JSON shape.")}
-        out = _call("blind", _prompt("blind_analyst"), payload)
+        out = _call("blind", _prompt("blind_analyst", "individual_view" if me else None), payload)
+        if me:
+            out["mode"] = "individual"
         try:
             guard(out)
             return out, codes
